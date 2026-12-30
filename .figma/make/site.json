@@ -1,0 +1,10 @@
+{
+  "description": "Generate detailed, game-ready 3D models of custom Kenyan Nganya buses from text or images, with precise design details and photorealistic materials.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

@@ -1,0 +1,114 @@
+RESUME: NGANYA FILM RENDER to MP4
+=================================
+Paused after: Movie Maker capture pipeline validated (short test only).
+Full film capture NOT yet run. MP4 NOT yet rendered. Audio NOT generated. Three.js showcase NOT started.
+
+Project root:
+C:\Users\Admin\Documents\nganya pipeline\ingredients\nganya sim\New folder\New folder (2)\nganya-crestline-project
+
+Film project:
+<root>\film
+
+WARNING: path is "ingredients\nganya sim" (NOT "ganga sim"). Several edit failures were just this typo.
+
+Godot:
+C:\Godot\bin\godot.windows.editor.x86_64.console.exe  (v4.7.stable.custom_build.5b4e0cb0f)
+ffmpeg/ffprobe are on PATH; libx264 available.
+
+------------------------------------------------------------
+WHAT IS DONE
+------------------------------------------------------------
+- FilmDirector.gd complete: 150.0 s timeline, intro 0-7 s, chapters 1-7 (7-138 s), finale 138-150 s.
+- WorldBuilder procedural Nairobi / Route 111 world; 7 Nganya buses; looks verified via stills.
+- Chapters: 1 Original/night, 2 Ras Throne/golden, 3 Valkyrie/dusk, 4 Sneaker/day, 5 Bushido/dawn, 6 Magma/night, 7 Corleone/golden.
+- Recent visual edits: ch1 d0=175, ch4 d0=2420 (day look retuned), ch5 d0=3130, side cameras pulled back, final aerials lowered, ch3 hero beat front-3/4, night hero_fill 2.9.
+- Stills look approved by user (minor caveats: ch5 forest still sparse/lollipop trees; generic buildings remain stylized/blocky; lowered aerials for ch2/ch3/ch4 not re-inspected but acceptable).
+- PIP clips use extracted JPEG frames (Assets/ClipFrames/c01..c07, 640x360, 24 fps).
+  Frame counts [144,144,144,180,94,120,192] = [6.0, 6.0, 6.0, 7.5, 3.92, 5.0, 8.0] s.
+- project.godot: 1920x1080, movie_writer/fps=24, movie_writer/mjpeg_quality=0.86 (lowered from 0.96 for size).
+- Movie Maker detection FIXED in FilmDirector.gd::_parse_args(): now uses OS.has_feature("movie") (plus --write-movie arg scan).
+  Reason: first test with only --write-movie in OS.get_cmdline_args() did not enable movie_mode, so --max-time was ignored; incomplete 200 MB test_movie.avi was deleted.
+- Validation test after fix (then deleted): 1920x1080, mjpeg, 24 fps, 7 frames for --max-time=0.25, ffprobe OK, movie writer exited by itself.
+- Disk free ~8.9 GB.
+
+------------------------------------------------------------
+STEP 1 - OPTIONAL 1 s SANITY CAPTURE (recommended)
+------------------------------------------------------------
+PowerShell:
+$g='C:\Godot\bin\godot.windows.editor.x86_64.console.exe'
+$f='C:\Users\Admin\Documents\nganya pipeline\ingredients\nganya sim\New folder\New folder (2)\nganya-crestline-project\film'
+& $g --path $f --write-movie 'res://output/_test.avi' --fixed-fps 24 -- --max-time=1.0
+ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,nb_frames,duration -of default=nw=1 "$f\output\_test.avi"
+Remove-Item -LiteralPath "$f\output\_test.avi" -Force
+
+Expect: 1920x1080, 24/1, ~24-25 frames, duration ~1.0 s, process exits on its own (~15-20 s).
+If it hangs >2 min: check for stray godot process (Get-CimInstance Win32_Process -Filter "Name like 'godot%'") and kill it; confirm OS.has_feature("movie") / _process movie branch; see "Known pitfalls" below.
+
+------------------------------------------------------------
+STEP 2 - FULL 150 s CAPTURE (AVI MJPEG, 3600 frames)
+------------------------------------------------------------
+Run with a generous timeout (test averaged ~160 ms/frame GPU+encode, plus weekly startup; expect roughly 10-25 min):
+$g='C:\Godot\bin\godot.windows.editor.x86_64.console.exe'
+$f='C:\Users\Admin\Documents\nganya pipeline\ingredients\nganya sim\New folder\New folder (2)\nganya-crestline-project\film'
+& $g --path $f --write-movie 'res://output/nganya-nairobi-150s.avi' --fixed-fps 24
+
+- No user args needed: movie_mode quits automatically at TOTAL=150 s (frame 3600). Optional: append `-- --max-time=150` (same effect).
+- Output: <film>\output\nganya-nairobi-150s.avi (estimate 0.8-2.5 GB at q0.86; 8.9 GB free).
+- Tool timeout should be >= 1800000 ms (30 min). If the shell tool times out, check whether godot is still running; do NOT delete a growing AVI. If needed, launch detached:
+  $p = Start-Process -FilePath $g -ArgumentList @('--path',$f,'--write-movie','res://output/nganya-nairobi-150s.avi','--fixed-fps','24') -PassThru -WindowStyle Hidden
+  $p.WaitForExit()   (or poll file size / process)
+- Verify when done:
+  ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,nb_frames,duration -of default=nw=1 "$f\output\nganya-nairobi-150s.avi"
+  Expect: 1920x1080, 24/1, nb_frames ~3600 (3601 possible), duration 150.0 s.
+- Spot-check final frames by extracting around 60 s / 144 s / 149 s:
+  ffmpeg -y -ss 144 -i "$f\output\nganya-nairobi-150s.avi" -frames:v 1 "$f\output\stills\check_144.png"  (repeat for 60, 100, 120, 137, 149)
+
+------------------------------------------------------------
+STEP 3 - ENCODE MP4 (silent)
+------------------------------------------------------------
+$f='C:\Users\Admin\Documents\nganya pipeline\ingredients\nganya sim\New folder\New folder (2)\nganya-crestline-project\film'
+ffmpeg -y -i "$f\output\nganya-nairobi-150s.avi" -vf "scale=1920:1080:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -crf 17 -r 24 -movflags +faststart -an "$f\output\nganya-nairobi-150s.mp4"
+ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_name,width,height,r_frame_rate -of default=nw=1 "$f\output\nganya-nairobi-150s.mp4"
+(If size/time is an issue, use -crf 19; if quality needs more, -crf 15.)
+
+------------------------------------------------------------
+STEP 4 - AUDIO (still TODO; optional but requested in original brief)
+------------------------------------------------------------
+- No soundtrack/ambience has been generated yet. Build ~150 s music bed + SFX (engine, city ambience, hits/braams, intro/finale riser), 48 kHz stereo WAV.
+- Mux without re-encoding video:
+  ffmpeg -y -i "$f\output\nganya-nairobi-150s.mp4" -i "$f\output\soundtrack.wav" -c:v copy -c:a aac -b:a 256k -shortest -movflags +faststart "$f\output\nganya-nairobi-150s-sound.mp4"
+- Then replace / ship as final MP4.
+
+------------------------------------------------------------
+STEP 5 - PUBLISH / DELIVERABLES
+------------------------------------------------------------
+- Copy final MP4, poster/stills into:
+  C:\Users\Admin\Documents\nganya pipeline\ingredients\nganya sim\New folder\New folder (2)\nganya-crestline-project\public\nganya-film\
+- Three.js + HTML5 showcase (NOT started): build in <root>\src\App.tsx using all 7 Nganya GLBs + map, embed/play the MP4, preserve existing configurator/styling conventions.
+  Existing scaffold: React + Vite + Tailwind v4 (AGENTS.md at project root). Dev server already runs.
+
+------------------------------------------------------------
+KEY FILES
+------------------------------------------------------------
+film\Scripts\FilmDirector.gd         main film timeline/camera/HUD/PIP/movie mode
+film\Scripts\WorldBuilder.gd         world, route API, looks, lighting, billboards
+film\Scripts\FilmLandmarks.gd        KICC/Times/Britam/UAP etc.
+film\Scripts\FilmTraffic.gd          ambient traffic
+film\Scripts\WorldTest.gd            preview stills helper
+film\Shaders\*.gdshader              facade/terrain/road/sky/post
+film\Assets\Map\route111.json        route/map data
+film\Assets\Nganya\*.glb             7 Nganya GLBs
+film\Assets\Clips\c01..c07.ogv       source PIP clips
+film\Assets\ClipFrames\c01..c07\     extracted PIP JPEG frames
+film\output\stills\still_*.png       approved preview stills
+film\project.godot                   1920x1080, movie fps 24, mjpeg q0.86
+<root>\public\nganya-film\           deliverable folder (to populate)
+<root>\src\App.tsx                   showcase app entry (not started)
+
+KNOWN PITFALLS
+- Do not run the editor in two instances on the film project.
+- Use correct path "nganya sim"; "ganga sim" does not exist.
+- Movie Maker CLI needs --write-movie BEFORE the bare `--`, and user args after `--`.
+- Movie mode timeline is frame-count based (24 fps); keep --fixed-fps 24 / movie_writer/fps=24.
+- A killed capture leaves an unfinalized AVI (ffprobe duration 0/N/A) — discard and rerun.
+- Stills mode: `& $g --path $f -- --stills=2.5,43.0,70.5` writes film\output\stills\still_<dots to underscores>.png.
